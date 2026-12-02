@@ -141,12 +141,61 @@ func TestStrictTargetFailures(t *testing.T) {
 		{"index traversal", `{op: replace, target: {kind: routes, name: echo}, field: /paths/0, value: /other}`, []string{"arrays"}},
 		{"rename", `{op: merge, target: {kind: services, name: api}, value: {name: new}}`, []string{"identity and scope"}},
 		{"unknown operation", `{op: merje, target: {kind: services, name: api}, value: {}}`, []string{"op must be"}},
-		{"unknown patch key", `{op: merge, target: {kind: services, name: api}, values: {host: x}}`, []string{"unknown key"}},
+		{"unknown patch key", `{op: merge, target: {kind: services, name: api}, values: {host: x}}`, []string{`patches/change.yaml:2: unknown key "values" at line 2`, "(allowed: field, op, target, value)"}},
+		{"misspelled patch value", `{op: merge, target: {kind: services, name: api}, vaule: {host: x}}`, []string{`unknown key "vaule"`, "(allowed: field, op, target, value)"}},
+		{"unknown target key", `{op: merge, target: {kind: services, name: api, nmae: x}, value: {host: x}}`, []string{`unknown key "nmae"`, "(allowed: instance_name, kind, name, ref, scope)"}},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			dir := fixture(t, "deck", deckBase, "patches:\n  - "+c.patch+"\n")
 			_, err := Load(dir)
 			assertError(t, err, c.want...)
+		})
+	}
+}
+
+func TestUnknownKeyNamesKeyAndAllowedKeys(t *testing.T) {
+	overlay := func(body string) string {
+		dir := fixture(t, "deck", deckBase, "")
+		write(t, filepath.Join(dir, "overlay.yaml"), body)
+		return dir
+	}
+	const head = "apiVersion: kongweave/v1alpha1\nformat: deck\n"
+	cases := []struct {
+		name string
+		load func() error
+		want string
+	}{
+		{"overlay", func() error {
+			_, err := Load(overlay(head + "base:\n  file: ../../base/config.yaml\npatchs: [patches/change.yaml]\n"))
+			return err
+		}, `overlay.yaml: unknown key "patchs" at line 5 (allowed: apiVersion, base, format, patches)`},
+		{"base", func() error {
+			_, err := Load(overlay(head + "base:\n  flie: ../../base/config.yaml\n"))
+			return err
+		}, `overlay.yaml: base: unknown key "flie" at line 4 (allowed: file, overlay)`},
+		{"patch file", func() error {
+			_, err := Load(fixture(t, "deck", deckBase, "patchs: []\n"))
+			return err
+		}, `unknown key "patchs" at line 1 (allowed: patches)`},
+		{"tag expression", func() error {
+			_, err := Load(fixture(t, "kongctl", "portals: [{ref: p, name: !secret {sorce: !env X}}]\n", ""))
+			return err
+		}, `!secret expression: unknown key "sorce" at line 1 (allowed: parts, source)`},
+		{"_deck", func() error {
+			dir := fixture(t, "kongctl", "control_planes:\n - ref: cp\n   name: demo\n   _deck:\n     fles: [gateway.yaml]\n", "")
+			r, err := Load(dir)
+			if err != nil {
+				return err
+			}
+			return r.Write(filepath.Join(t.TempDir(), "bundle"))
+		}, `_deck: unknown key "fles" at line 5 (allowed: files, flags)`},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			err := c.load()
+			if err == nil || !strings.Contains(err.Error(), c.want) {
+				t.Fatalf("error %v lacks %q", err, c.want)
+			}
 		})
 	}
 }
