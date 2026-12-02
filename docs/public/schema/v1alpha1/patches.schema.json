@@ -1,0 +1,78 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://shukawam.github.io/kongweave/schema/v1alpha1/patches.schema.json",
+  "title": "Kongweave patch file",
+  "description": "A patch file referenced from an overlay's patches list. Operations run in order.",
+  "type": "object",
+  "required": ["patches"],
+  "additionalProperties": false,
+  "properties": {
+    "patches": {
+      "type": "array",
+      "minItems": 1,
+      "items": { "$ref": "#/$defs/operation" }
+    }
+  },
+  "$defs": {
+    "operation": {
+      "type": "object",
+      "required": ["op", "target"],
+      "additionalProperties": false,
+      "properties": {
+        "op": {
+          "enum": ["merge", "replace", "add", "remove"]
+        },
+        "target": { "$ref": "#/$defs/target" },
+        "field": {
+          "description": "RFC 6901 JSON Pointer over mapping keys. Omit or use an empty string to address the whole resource.",
+          "type": "string",
+          "pattern": "^(/([^/~]|~[01])*)*$"
+        },
+        "value": {
+          "description": "Native decK or kongctl content; not validated here. Explicit null counts as present."
+        }
+      },
+      "if": {
+        "properties": { "op": { "const": "remove" } },
+        "required": ["op"]
+      },
+      "then": {
+        "properties": { "value": false }
+      },
+      "else": {
+        "required": ["value"]
+      }
+    },
+    "target": {
+      "description": "Selects exactly one resource. decK targets use name (username for consumers); kongctl targets use ref.",
+      "type": "object",
+      "required": ["kind"],
+      "additionalProperties": false,
+      "properties": {
+        "kind": { "$ref": "#/$defs/identifier" },
+        "name": { "$ref": "#/$defs/identifier" },
+        "ref": { "$ref": "#/$defs/identifier" },
+        "instance_name": {
+          "description": "decK plugins only.",
+          "$ref": "#/$defs/identifier"
+        },
+        "scope": {
+          "description": "Parent or plugin scope, such as route: catalog-public. Accepted keys depend on the kind and format.",
+          "type": "object",
+          "additionalProperties": { "$ref": "#/$defs/identifier" }
+        }
+      },
+      "oneOf": [
+        { "required": ["name"] },
+        { "required": ["ref"] }
+      ],
+      "dependentRequired": {
+        "instance_name": ["name"]
+      }
+    },
+    "identifier": {
+      "type": "string",
+      "minLength": 1
+    }
+  }
+}

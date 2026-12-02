@@ -1,3 +1,4 @@
+# yaml-language-server: $schema=https://shukawam.github.io/kongweave/schema/v1alpha1/overlay.schema.json
 apiVersion: kongweave/v1alpha1
 format: deck
 base:
