@@ -6,6 +6,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 
 	"gopkg.in/yaml.v3"
@@ -147,17 +148,13 @@ func textValue(n *yaml.Node) (string, bool) {
 func value(n *yaml.Node, key string) string { s, _ := textValue(get(n, key)); return s }
 
 // allowedKeys rejects any mapping key outside allowed. Callers decide whether
-// the node must be a plain map or may carry a custom tag.
+// the node must be a plain map or may carry a custom tag. Only the offending
+// key and schema keys are named; values never appear in the message.
 func allowedKeys(n *yaml.Node, allowed ...string) error {
 	for i := 0; i < len(n.Content); i += 2 {
-		ok := false
-		for _, k := range allowed {
-			if n.Content[i].Value == k {
-				ok = true
-			}
-		}
-		if !ok {
-			return fmt.Errorf("unknown key at line %d", n.Content[i].Line)
+		if !slices.Contains(allowed, n.Content[i].Value) {
+			sorted := slices.Sorted(slices.Values(allowed))
+			return fmt.Errorf("unknown key %q at line %d (allowed: %s)", n.Content[i].Value, n.Content[i].Line, strings.Join(sorted, ", "))
 		}
 	}
 	return nil
