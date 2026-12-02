@@ -400,6 +400,7 @@ Use a directory containing `overlay.yaml`, not the filename itself.
 | `kongweave version` | Print the binary's version string |
 
 `build` writes artifacts to files and its success message to stderr; stdout remains empty.
+Ignore `build/` in your own repositories, or pass `--output` explicitly, for example to a path under `dist/`, so default builds are not committed by accident.
 `explain`, help, and version output go to stdout; errors go to stderr with exit status 1.
 Successful commands return status 0.
 String flag values remain values even if they look like flags, such as `--name --help` or `--output -h`.

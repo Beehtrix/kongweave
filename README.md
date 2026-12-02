@@ -105,6 +105,7 @@ Each build requires a **new output directory**.
 For another build, choose a new path.
 Existing output, including an empty directory or symlink, is refused.
 The default is `<overlay-directory>/build`; explicit relative `--output` paths are relative to the caller.
+Ignore `build/` in your own repositories, or pass `--output` explicitly, for example to a path under `dist/`, so default builds are not committed by accident.
 Input references always resolve from the declaring file, independently of the caller's working directory.
 
 A bundle contains:
