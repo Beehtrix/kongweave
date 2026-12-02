@@ -292,7 +292,8 @@ The following table lists the supported resource collections; it is not a full s
 
 Every supported decK Service, Route, and Consumer needs a stable name or username.
 Their identifiers are unique across their respective resource kinds, even when Routes are nested under different Services.
-Nonempty Plugin instance names must be globally unique.
+A Plugin name may appear at most once per exact scope.
+Nonempty Plugin instance names must be globally unique; they label a Plugin for selection and do not allow the same name to bind twice to one scope.
 Kongctl refs must be explicit strings and globally unique across all supported resource kinds.
 UUID-only or deferred identities cannot be used as composition targets.
 
@@ -308,8 +309,8 @@ target: {kind: plugins, name: rate-limiting, scope: {route: catalog-public}}
 
 A Plugin nested under `catalog-public` has Route scope only; the Route's Service is not automatically an additional binding.
 For combined bindings, use a scope such as `{service: catalog, consumer: client}` with both parent resources declared.
-Use `instance_name` when multiple instances of the same Plugin require further disambiguation.
-Omitting `instance_name` searches all instances, so a broad selector can still be ambiguous.
+Use `instance_name` as an optional globally unique label when selecting among Plugins of the same name in different scopes; it is not a way to bind the same Plugin twice to one scope.
+Omitting `instance_name` searches all matching instances, so a broad selector can still be ambiguous.
 Plugin `add` always requires an explicit scope, including `{}` for a global Plugin.
 Consumer Group Plugin bindings are unsupported.
 

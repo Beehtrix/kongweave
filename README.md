@@ -251,8 +251,8 @@ Single-scope additions are nested under the parent; combined-scope plugins are a
 All supported decK services/routes/consumers need stable names/usernames.
 Flat relationships accept strings or `{name: ...}` (`{username: ...}` for Consumers).
 UUID-only relationships and Consumer Group plugin scopes are unsupported.
-Service and Route names are globally unique within their respective kinds; plugin identity includes its scope and optional `instance_name`.
-Nonempty plugin instance names must also be globally unique.
+Service and Route names are globally unique within their respective kinds.
+A Plugin name may appear at most once per exact scope; `instance_name` is an optional selector/label and must be globally unique when set, not a way to bind the same Plugin twice.
 Kongctl refs must be globally unique across supported resource kinds.
 Flat kongctl child parent selectors accept a literal ref or scalar `!ref`; parents must be declared in the same base.
 
