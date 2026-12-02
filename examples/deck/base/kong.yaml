@@ -23,6 +23,10 @@ services:
               minute: 60
               policy: local
               limit_by: ip
+      - name: catalog-internal
+        paths: [/internal/catalog]
+        methods: [GET]
+        strip_path: true
 plugins:
   - name: response-transformer
     config:
