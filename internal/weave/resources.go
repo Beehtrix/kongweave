@@ -407,17 +407,22 @@ func (a adapter) index(root *yaml.Node) ([]*resource, error) {
 	counts := map[string]int{}
 	instances := map[string]int{}
 	bindings := map[string]int{}
-	for _, r := range out {
-		counts[a.identityKey(r.Target)]++
+	// Target.String is a JSON marshal; compute each key once rather than per pass.
+	keys := make([]string, len(out))
+	bindingKeys := make([]string, len(out))
+	for i, r := range out {
+		keys[i] = a.identityKey(r.Target)
+		counts[keys[i]]++
 		if r.Target.InstanceName != "" {
 			instances[r.Target.InstanceName]++
 		}
 		if a.deckPlugin(r.Target.Kind) {
-			bindings[a.pluginBindingKey(r.Target)]++
+			bindingKeys[i] = a.pluginBindingKey(r.Target)
+			bindings[bindingKeys[i]]++
 		}
 	}
-	for _, r := range out {
-		if count := counts[a.identityKey(r.Target)]; count > 1 {
+	for i, r := range out {
+		if count := counts[keys[i]]; count > 1 {
 			return nil, fmt.Errorf("duplicate identifier: target %s: expected 1, actual %d", r.Target.String(), count)
 		}
 		if count := instances[r.Target.InstanceName]; r.Target.InstanceName != "" && count > 1 {
@@ -425,23 +430,27 @@ func (a adapter) index(root *yaml.Node) ([]*resource, error) {
 		}
 		// Kong uniqueness is name+scope; instance_name is only a global label.
 		if a.deckPlugin(r.Target.Kind) {
-			if count := bindings[a.pluginBindingKey(r.Target)]; count > 1 {
+			if count := bindings[bindingKeys[i]]; count > 1 {
 				return nil, fmt.Errorf("duplicate plugin binding: target %s: expected 1, actual %d", r.Target.String(), count)
 			}
 		}
 	}
 	// A name-only relationship must resolve in the same document; UUID-only inputs
-	// cannot silently turn a scoped plugin into a global plugin.
+	// cannot silently turn a scoped plugin into a global plugin. Parents are counted
+	// once because validate() reruns this after every patch operation.
+	parents := map[[2]string]int{}
+	for _, p := range out {
+		switch a.Format {
+		case "deck":
+			parents[[2]string{p.Target.Kind, p.Target.Name}]++
+		case "kongctl":
+			parents[[2]string{p.Target.Kind, p.Target.Ref}]++
+		}
+	}
 	for _, r := range out {
 		for _, key := range sortedKeys(r.Target.Scope) {
 			id := r.Target.Scope[key]
-			kind := scopeKinds[key]
-			count := 0
-			for _, p := range out {
-				if p.Target.Kind == kind && (a.Format == "deck" && p.Target.Name == id || a.Format == "kongctl" && p.Target.Ref == id) {
-					count++
-				}
-			}
+			count := parents[[2]string{scopeKinds[key], id}]
 			if count != 1 {
 				return nil, fmt.Errorf("target %s: parent scope %s: expected 1, actual %d", r.Target.String(), key, count)
 			}

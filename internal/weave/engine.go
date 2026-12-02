@@ -324,9 +324,23 @@ func (e *engine) applyResource(o operation, found []*resource) error {
 		return fmt.Errorf("resource value must be a plain mapping")
 	}
 	previous := e.resources
+	// recordCascade byte-compares only descendants of the target, so only those
+	// are encoded. Encoding every resource re-serializes each ancestor's whole
+	// subtree, which is quadratic across a patch set.
+	existed := make(map[string]bool, len(previous))
 	before := map[string][]byte{}
 	for _, r := range previous {
-		before[e.adapter.identityKey(r.Target)], _ = encode(r.Node)
+		key := e.adapter.identityKey(r.Target)
+		existed[key] = true
+		if o.Op == "add" {
+			continue
+		}
+		for p := r.Parent; p != nil; p = p.Parent {
+			if p == found[0] {
+				before[key], _ = encode(r.Node)
+				break
+			}
+		}
 	}
 	var actual Target
 	switch o.Op {
@@ -376,8 +390,9 @@ func (e *engine) applyResource(o operation, found []*resource) error {
 		// instance_name is a wildcard when selecting but not when checking identity.
 		kept := false
 		for _, r := range e.resources {
-			if r.Target.String() == actual.String() {
+			if sameTarget(r.Target, actual) {
 				kept = true
+				break
 			}
 		}
 		if !kept {
@@ -389,27 +404,27 @@ func (e *engine) applyResource(o operation, found []*resource) error {
 		changed = fields(o.Value, "")
 	}
 	e.record(o.Op, actual, changed, o.origin)
-	e.recordCascade(previous, before, actual, o.origin)
+	e.recordCascade(previous, existed, before, actual, o.origin)
 	return nil
 }
 
 // recordCascade records nested resources that a whole-resource operation added,
 // replaced, or removed, so deleted children remain explainable by identity.
-func (e *engine) recordCascade(previous []*resource, before map[string][]byte, actual Target, origin source) {
+func (e *engine) recordCascade(previous []*resource, existed map[string]bool, before map[string][]byte, actual Target, origin source) {
 	seen := map[string]bool{}
 	for _, r := range e.resources {
 		key := e.adapter.identityKey(r.Target)
 		seen[key] = true
-		if r.Target.String() == actual.String() {
+		if sameTarget(r.Target, actual) {
 			continue
 		}
-		old, existed := before[key]
-		if !existed {
+		if !existed[key] {
 			e.record("add", r.Target, []string{""}, origin)
 			continue
 		}
 		// Ancestors contain the changed child syntactically; their own fields did not change.
-		if !isDescendant(r, actual) {
+		old, ok := before[key]
+		if !ok || !isDescendant(r, actual) {
 			continue
 		}
 		if now, _ := encode(r.Node); !bytes.Equal(old, now) {
@@ -417,10 +432,16 @@ func (e *engine) recordCascade(previous []*resource, before map[string][]byte, a
 		}
 	}
 	for _, r := range previous {
-		if !seen[e.adapter.identityKey(r.Target)] && r.Target.String() != actual.String() {
+		if !seen[e.adapter.identityKey(r.Target)] && !sameTarget(r.Target, actual) {
 			e.record("remove", r.Target, []string{""}, origin)
 		}
 	}
+}
+
+// sameTarget is exact String() equality, with a cheap field check first because
+// String marshals JSON and runs once per resource in every operation.
+func sameTarget(a, b Target) bool {
+	return a.Kind == b.Kind && a.Name == b.Name && a.Ref == b.Ref && a.String() == b.String()
 }
 
 func isDescendant(r *resource, t Target) bool {
