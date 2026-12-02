@@ -406,10 +406,14 @@ func (a adapter) index(root *yaml.Node) ([]*resource, error) {
 	}
 	counts := map[string]int{}
 	instances := map[string]int{}
+	bindings := map[string]int{}
 	for _, r := range out {
 		counts[a.identityKey(r.Target)]++
 		if r.Target.InstanceName != "" {
 			instances[r.Target.InstanceName]++
+		}
+		if a.deckPlugin(r.Target.Kind) {
+			bindings[a.pluginBindingKey(r.Target)]++
 		}
 	}
 	for _, r := range out {
@@ -418,6 +422,12 @@ func (a adapter) index(root *yaml.Node) ([]*resource, error) {
 		}
 		if count := instances[r.Target.InstanceName]; r.Target.InstanceName != "" && count > 1 {
 			return nil, fmt.Errorf("duplicate instance_name: target %s: expected 1, actual %d", r.Target.String(), count)
+		}
+		// Kong uniqueness is name+scope; instance_name is only a global label.
+		if a.deckPlugin(r.Target.Kind) {
+			if count := bindings[a.pluginBindingKey(r.Target)]; count > 1 {
+				return nil, fmt.Errorf("duplicate plugin binding: target %s: expected 1, actual %d", r.Target.String(), count)
+			}
 		}
 	}
 	// A name-only relationship must resolve in the same document; UUID-only inputs
@@ -448,6 +458,12 @@ func (a adapter) identityKey(t Target) string {
 		return t.Kind + ":" + t.Name
 	}
 	return t.String()
+}
+
+// pluginBindingKey is Kong's uniqueness for Plugins: name plus exact scope.
+// instance_name is intentionally omitted; it is a global label, not a binding key.
+func (a adapter) pluginBindingKey(t Target) string {
+	return Target{Kind: t.Kind, Name: t.Name, Scope: t.Scope}.String()
 }
 
 func sortedKeys[V any](m map[string]V) []string {

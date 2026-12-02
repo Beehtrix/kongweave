@@ -173,17 +173,15 @@ plugins:
  - name: cors
    instance_name: first
    service: {name: api}
-   consumer: {username: alice}
    config: {origins: [first]}
  - name: cors
    instance_name: second
-   service: api
    consumer: alice
    config: {origins: [second]}
 `
 	patch := `patches:
  - op: merge
-   target: {kind: plugins, name: cors, instance_name: second, scope: {service: api, consumer: alice}}
+   target: {kind: plugins, name: cors, instance_name: second, scope: {consumer: alice}}
    value: {config: {origins: [changed]}}
 `
 	r := mustLoad(t, fixture(t, "deck", base, patch))
@@ -191,8 +189,108 @@ plugins:
 	if get(get(n, "config"), "origins").Content[0].Value != "first" {
 		t.Fatal("wrong plugin changed")
 	}
-	_, err := Load(fixture(t, "deck", base, strings.ReplaceAll(patch, ", instance_name: second", "")))
+	_, err := Load(fixture(t, "deck", base, `patches:
+ - op: merge
+   target: {kind: plugins, name: cors}
+   value: {config: {origins: [changed]}}
+`))
 	assertError(t, err, "expected 1, actual 2")
+}
+
+func TestDuplicatePluginBindings(t *testing.T) {
+	cases := []struct {
+		name  string
+		base  string
+		patch string
+	}{
+		{
+			"base with instance_names",
+			`_format_version: "3.0"
+services: [{name: svc, host: a.example.com}]
+plugins:
+ - name: rate-limiting
+   instance_name: one
+   service: svc
+   config: {minute: 1}
+ - name: rate-limiting
+   instance_name: two
+   service: svc
+   config: {minute: 2}
+`,
+			"",
+		},
+		{
+			"base without instance_names",
+			`_format_version: "3.0"
+services:
+ - name: svc
+   host: a.example.com
+   plugins:
+    - name: rate-limiting
+      config: {minute: 1}
+    - name: rate-limiting
+      config: {minute: 2}
+`,
+			"",
+		},
+		{
+			"add introduces duplicate",
+			`_format_version: "3.0"
+services:
+ - name: svc
+   host: a.example.com
+   plugins:
+    - name: rate-limiting
+      config: {minute: 1}
+`,
+			`patches:
+ - op: add
+   target: {kind: plugins, name: rate-limiting, instance_name: rl-extra, scope: {service: svc}}
+   value: {name: rate-limiting, instance_name: rl-extra, config: {minute: 5}}
+`,
+		},
+		{
+			"global plugins same name",
+			`_format_version: "3.0"
+plugins:
+ - name: cors
+   instance_name: a
+   config: {origins: [a]}
+ - name: cors
+   instance_name: b
+   config: {origins: [b]}
+`,
+			"",
+		},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			_, err := Load(fixture(t, "deck", c.base, c.patch))
+			// Same name+scope with empty instance_name share identityKey, so the
+			// older duplicate-identifier check fires first; distinct instance_names
+			// reach the dedicated plugin-binding check.
+			if c.name == "base without instance_names" {
+				assertError(t, err, "duplicate identifier", "expected 1, actual 2")
+				return
+			}
+			assertError(t, err, "duplicate plugin binding", "expected 1, actual 2")
+		})
+	}
+	// merge/replace that leave a unique name+scope intact must still succeed.
+	okBase := `_format_version: "3.0"
+services: [{name: svc, host: a.example.com}]
+plugins:
+ - name: rate-limiting
+   instance_name: only
+   service: svc
+   config: {minute: 1}
+`
+	for _, patch := range []string{
+		`patches: [{op: merge, target: {kind: plugins, name: rate-limiting, scope: {service: svc}}, value: {config: {minute: 9}}}]`,
+		`patches: [{op: replace, target: {kind: plugins, name: rate-limiting, scope: {service: svc}}, value: {name: rate-limiting, instance_name: only, service: svc, config: {minute: 9}}}]`,
+	} {
+		mustLoad(t, fixture(t, "deck", okBase, patch))
+	}
 }
 
 func TestOperationsAndNullArraySemantics(t *testing.T) {

@@ -295,7 +295,8 @@ baseと各操作後の結果は、有効かつ一意な識別子を持つ必要�
 
 対応するdecKのService、Route、Consumerには、安定した名前またはユーザー名が必要です。
 Routeが異なるServiceの下にネストされていても、識別子はそれぞれのリソース種別全体で一意である必要があります。
-空でないPluginのインスタンス名は、全体で一意である必要があります。
+Plugin名は、完全に一致するscopeごとに最大1件までです。
+空でないPluginのインスタンス名は全体で一意である必要があり、選択のためのラベルであって、同じ名前のPluginを同じscopeに二重に適用するための手段ではありません。
 kongctlのrefは明示的な文字列で、対応するすべてのリソース種別をまたいで一意である必要があります。
 UUIDだけで指定する識別子や、後から解決される識別子は合成の対象指定に使用できません。
 
@@ -312,8 +313,8 @@ target: {kind: plugins, name: rate-limiting, scope: {route: catalog-public}}
 
 `catalog-public`の下にネストされたPluginはRouteのscopeだけを持ち、Routeが属するServiceが自動的に追加の適用先になることはありません。
 複数の適用先には、`{service: catalog, consumer: client}`のようなscopeを使用し、両方の親リソースを宣言してください。
-同じPluginの複数のインスタンスをさらに区別する必要がある場合は、`instance_name`を指定します。
-`instance_name`を省略するとすべてのインスタンスを検索するため、広い条件では複数件に一致する可能性があります。
+`instance_name`は、異なるscopeにある同名Pluginを選択するための任意の全体一意ラベルであり、同じPluginを同じscopeに二重に適用するための手段ではありません。
+`instance_name`を省略すると一致するすべてのインスタンスを検索するため、広い条件では複数件に一致する可能性があります。
 Pluginの`add`では、グローバルなPluginの`{}`も含め、必ずscopeを明示してください。
 Consumer GroupへのPluginの適用には対応していません。
 
