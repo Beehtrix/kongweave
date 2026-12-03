@@ -1,0 +1,212 @@
+{
+  "apiVersion": "kongweave/v1alpha1",
+  "format": "deck",
+  "config": "config.yaml",
+  "files": [
+    "config.yaml"
+  ],
+  "history": [
+    {
+      "order": 1,
+      "source": "../../base/kong.yaml",
+      "line": 3,
+      "operation": "base",
+      "target": {
+        "kind": "services",
+        "name": "catalog",
+        "scope": {}
+      },
+      "fields": [
+        "/name",
+        "/host",
+        "/protocol",
+        "/port",
+        "/connect_timeout",
+        "/read_timeout",
+        "/plugins",
+        "/routes"
+      ]
+    },
+    {
+      "order": 2,
+      "source": "../../base/kong.yaml",
+      "line": 16,
+      "operation": "base",
+      "target": {
+        "kind": "routes",
+        "name": "catalog-public",
+        "scope": {
+          "service": "catalog"
+        }
+      },
+      "fields": [
+        "/name",
+        "/paths",
+        "/methods",
+        "/strip_path",
+        "/plugins"
+      ]
+    },
+    {
+      "order": 3,
+      "source": "../../base/kong.yaml",
+      "line": 21,
+      "operation": "base",
+      "target": {
+        "kind": "plugins",
+        "name": "rate-limiting",
+        "scope": {
+          "route": "catalog-public"
+        }
+      },
+      "fields": [
+        "/name",
+        "/config/minute",
+        "/config/policy",
+        "/config/limit_by"
+      ]
+    },
+    {
+      "order": 4,
+      "source": "../../base/kong.yaml",
+      "line": 26,
+      "operation": "base",
+      "target": {
+        "kind": "routes",
+        "name": "catalog-internal",
+        "scope": {
+          "service": "catalog"
+        }
+      },
+      "fields": [
+        "/name",
+        "/paths",
+        "/methods",
+        "/strip_path"
+      ]
+    },
+    {
+      "order": 5,
+      "source": "../../base/kong.yaml",
+      "line": 10,
+      "operation": "base",
+      "target": {
+        "kind": "plugins",
+        "name": "rate-limiting",
+        "scope": {
+          "service": "catalog"
+        }
+      },
+      "fields": [
+        "/name",
+        "/config/minute",
+        "/config/policy",
+        "/config/limit_by"
+      ]
+    },
+    {
+      "order": 6,
+      "source": "../../base/kong.yaml",
+      "line": 31,
+      "operation": "base",
+      "target": {
+        "kind": "plugins",
+        "name": "response-transformer",
+        "scope": {}
+      },
+      "fields": [
+        "/name",
+        "/config/add/headers"
+      ]
+    },
+    {
+      "order": 7,
+      "source": "../common/timeouts.yaml",
+      "line": 3,
+      "operation": "merge",
+      "target": {
+        "kind": "services",
+        "name": "catalog",
+        "scope": {}
+      },
+      "fields": [
+        "/write_timeout"
+      ]
+    },
+    {
+      "order": 8,
+      "source": "patches/environment.yaml",
+      "line": 3,
+      "operation": "merge",
+      "target": {
+        "kind": "services",
+        "name": "catalog",
+        "scope": {}
+      },
+      "fields": [
+        "/host",
+        "/read_timeout"
+      ]
+    },
+    {
+      "order": 9,
+      "source": "patches/environment.yaml",
+      "line": 8,
+      "operation": "merge",
+      "target": {
+        "kind": "plugins",
+        "name": "rate-limiting",
+        "scope": {
+          "route": "catalog-public"
+        }
+      },
+      "fields": [
+        "/config/minute"
+      ]
+    },
+    {
+      "order": 10,
+      "source": "patches/environment.yaml",
+      "line": 16,
+      "operation": "replace",
+      "target": {
+        "kind": "routes",
+        "name": "catalog-public",
+        "scope": {
+          "service": "catalog"
+        }
+      },
+      "fields": [
+        "/methods"
+      ]
+    },
+    {
+      "order": 11,
+      "source": "patches/plugins.yaml",
+      "line": 3,
+      "operation": "remove",
+      "target": {
+        "kind": "plugins",
+        "name": "response-transformer",
+        "scope": {}
+      },
+      "fields": [
+        ""
+      ]
+    },
+    {
+      "order": 12,
+      "source": "patches/plugins.yaml",
+      "line": 8,
+      "operation": "add",
+      "target": {
+        "kind": "plugins",
+        "name": "prometheus",
+        "scope": {}
+      },
+      "fields": [
+        ""
+      ]
+    }
+  ]
+}

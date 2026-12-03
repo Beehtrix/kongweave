@@ -1,0 +1,34 @@
+_format_version: "3.0"
+services:
+  - name: catalog
+    host: catalog.prod.example.com
+    protocol: https
+    port: 443
+    connect_timeout: 1000
+    read_timeout: 5000
+    plugins:
+      - name: rate-limiting
+        config:
+          minute: 1000
+          policy: local
+          limit_by: ip
+    routes:
+      - name: catalog-public
+        paths: [/catalog]
+        methods: [GET, HEAD]
+        strip_path: true
+        plugins:
+          - name: rate-limiting
+            config:
+              minute: 600
+              policy: local
+              limit_by: ip
+      - name: catalog-internal
+        paths: [/internal/catalog]
+        methods: [GET]
+        strip_path: true
+    write_timeout: 10000
+plugins:
+  - name: prometheus
+    config:
+      per_consumer: false

@@ -107,20 +107,29 @@ func run(args []string, stdout, stderr io.Writer) error {
 	}
 	// The flag package stops at the first non-flag argument, so parse, take one
 	// positional (the overlay directory), then parse the remainder.
-	directory := ""
-	hasDirectory := false
+	var positionals []string
 	for rest := args[1:]; ; {
 		if err := flags.Parse(rest); err != nil {
 			return fmt.Errorf("%v; run kongweave --help", err)
 		}
+		// Parse consumes a "--" terminator silently. After it, everything is
+		// positional, as in the standard flag package.
+		if consumed := len(rest) - flags.NArg(); consumed > 0 && rest[consumed-1] == "--" && !isFlagValue(flags, rest, consumed-1) {
+			positionals = append(positionals, flags.Args()...)
+			break
+		}
 		if flags.NArg() == 0 {
 			break
 		}
-		if hasDirectory {
-			return fmt.Errorf("unexpected positional arguments; run kongweave --help")
-		}
-		directory, hasDirectory = flags.Arg(0), true
+		positionals = append(positionals, flags.Arg(0))
 		rest = flags.Args()[1:]
+	}
+	if len(positionals) > 1 {
+		return fmt.Errorf("unexpected positional arguments; run kongweave --help")
+	}
+	directory, hasDirectory := "", len(positionals) == 1
+	if hasDirectory {
+		directory = positionals[0]
 	}
 	if showHelp {
 		fmt.Fprint(stdout, help)
@@ -167,6 +176,27 @@ func run(args []string, stdout, stderr io.Writer) error {
 		fmt.Fprintf(stdout, "%03d %s:%d %s %s fields=%s\n", event.Order, event.Source, event.Line, event.Operation, event.Target.String(), paths)
 	}
 	return nil
+}
+
+// isFlagValue reports whether args[i] was consumed as the value of the
+// preceding non-boolean flag (for example "--name --") rather than acting as a
+// terminator.
+func isFlagValue(flags *flag.FlagSet, args []string, i int) bool {
+	if i == 0 {
+		return false
+	}
+	prev := args[i-1]
+	if !strings.HasPrefix(prev, "-") || strings.Contains(prev, "=") || prev == "--" {
+		return false
+	}
+	f := flags.Lookup(strings.TrimLeft(prev, "-"))
+	if f == nil {
+		return false
+	}
+	if b, ok := f.Value.(interface{ IsBoolFlag() bool }); ok && b.IsBoolFlag() {
+		return false
+	}
+	return true
 }
 
 func main() {

@@ -99,6 +99,15 @@ func TestCLIFlagPlacementAndErrors(t *testing.T) {
 	if _, err := os.Stat(filepath.Join(out, "config.yaml")); err != nil {
 		t.Fatal("flags before the directory did not write the bundle")
 	}
+	// "--" ends flag parsing: the directory after it is positional.
+	out2 := filepath.Join(t.TempDir(), "bundle2")
+	stdout.Reset()
+	if err := run([]string{"build", "-o", out2, "--", dir}, &stdout, &stderr); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(filepath.Join(out2, "config.yaml")); err != nil {
+		t.Fatal("-- before the directory did not write the bundle")
+	}
 	for _, args := range [][]string{{"build", "--help", dir}, {"build", dir, "-h"}, {"explain", "--kind", "plugins", "-h", dir}} {
 		stdout.Reset()
 		if err := run(args, &stdout, &stderr); err != nil || !strings.Contains(stdout.String(), "Usage:") {
@@ -117,6 +126,10 @@ func TestCLIFlagPlacementAndErrors(t *testing.T) {
 	}{
 		{[]string{"build", "-o", "x"}, "provide one overlay directory"},
 		{[]string{"build", dir, "other"}, "unexpected positional arguments"},
+		{[]string{"build", "--", dir, "-o", "x"}, "unexpected positional arguments"},
+		{[]string{"build", "--", dir, "-h"}, "unexpected positional arguments"},
+		{[]string{"build", dir, "--", "-o", "x"}, "unexpected positional arguments"},
+		{[]string{"build", "--", "-o"}, "cannot open overlay"},
 		{[]string{"build", dir, "--outptu", "x"}, "flag provided but not defined: -outptu; run kongweave --help"},
 		{[]string{"build", "--outptu", "x", dir}, "flag provided but not defined: -outptu; run kongweave --help"},
 	} {
