@@ -120,6 +120,7 @@ func TestCLIFlagPlacementAndErrors(t *testing.T) {
 	if err := os.Chdir(t.TempDir()); err != nil {
 		t.Fatal(err)
 	}
+	t.Cleanup(func() { _ = os.Chdir(oldWd) })
 	stdout.Reset()
 	if err := run([]string{"build", "-o", "-o", "--", absDir}, &stdout, &stderr); err != nil {
 		t.Fatalf("-o -o -- DIR: %v", err)
