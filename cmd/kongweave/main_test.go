@@ -108,6 +108,46 @@ func TestCLIFlagPlacementAndErrors(t *testing.T) {
 	if _, err := os.Stat(filepath.Join(out2, "config.yaml")); err != nil {
 		t.Fatal("-- before the directory did not write the bundle")
 	}
+	// A flag value that looks like a flag, followed by a real terminator.
+	absDir, err := filepath.Abs(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	oldWd, err := os.Getwd()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Chdir(t.TempDir()); err != nil {
+		t.Fatal(err)
+	}
+	stdout.Reset()
+	if err := run([]string{"build", "-o", "-o", "--", absDir}, &stdout, &stderr); err != nil {
+		t.Fatalf("-o -o -- DIR: %v", err)
+	}
+	if _, err := os.Stat(filepath.Join("-o", "config.yaml")); err != nil {
+		t.Fatal("-o -o -- DIR did not write bundle to -o")
+	}
+	err = run([]string{"explain", "--name", "-o", "--", absDir}, &stdout, &stderr)
+	if err != nil && (strings.Contains(err.Error(), "provide one overlay") || strings.Contains(err.Error(), "unexpected positional")) {
+		t.Fatalf("--name -o -- DIR: %v", err)
+	}
+	// Everything after the real terminator is positional, so -h is not help.
+	err = run([]string{"build", "-o", "-o", "--", absDir, "-h"}, &stdout, &stderr)
+	if err == nil || !strings.Contains(err.Error(), "unexpected positional") {
+		t.Fatalf("-o -o -- DIR -h: got %v", err)
+	}
+	err = run([]string{"explain", "--name", "-o", "--", absDir, "-h"}, &stdout, &stderr)
+	if err == nil || !strings.Contains(err.Error(), "unexpected positional") {
+		t.Fatalf("--name -o -- DIR -h: got %v", err)
+	}
+	if err := os.Chdir(oldWd); err != nil {
+		t.Fatal(err)
+	}
+	// A "--" that is itself a flag value is not a terminator.
+	err = run([]string{"explain", "--name", "--", absDir}, &stdout, &stderr)
+	if err != nil && (strings.Contains(err.Error(), "provide one overlay") || strings.Contains(err.Error(), "unexpected positional")) {
+		t.Fatalf("--name -- DIR: got %v", err)
+	}
 	for _, args := range [][]string{{"build", "--help", dir}, {"build", dir, "-h"}, {"explain", "--kind", "plugins", "-h", dir}} {
 		stdout.Reset()
 		if err := run(args, &stdout, &stderr); err != nil || !strings.Contains(stdout.String(), "Usage:") {
@@ -116,7 +156,7 @@ func TestCLIFlagPlacementAndErrors(t *testing.T) {
 	}
 	// A flag value that looks like help stays a value when the directory comes last.
 	stdout.Reset()
-	err := run([]string{"explain", "--kind", "services", "--name", "--help", dir}, &stdout, &stderr)
+	err = run([]string{"explain", "--kind", "services", "--name", "--help", dir}, &stdout, &stderr)
 	if err == nil || !strings.Contains(err.Error(), "expected 1, actual 0") || strings.Contains(stdout.String(), "Usage:") {
 		t.Fatalf("value --help treated as help: %v / %q", err, stdout.String())
 	}

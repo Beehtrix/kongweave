@@ -114,7 +114,7 @@ func run(args []string, stdout, stderr io.Writer) error {
 		}
 		// Parse consumes a "--" terminator silently. After it, everything is
 		// positional, as in the standard flag package.
-		if consumed := len(rest) - flags.NArg(); consumed > 0 && rest[consumed-1] == "--" && !isFlagValue(flags, rest, consumed-1) {
+		if hasTerminator(flags, rest) {
 			positionals = append(positionals, flags.Args()...)
 			break
 		}
@@ -178,25 +178,33 @@ func run(args []string, stdout, stderr io.Writer) error {
 	return nil
 }
 
-// isFlagValue reports whether args[i] was consumed as the value of the
-// preceding non-boolean flag (for example "--name --") rather than acting as a
-// terminator.
-func isFlagValue(flags *flag.FlagSet, args []string, i int) bool {
-	if i == 0 {
-		return false
+// hasTerminator reports whether flag parsing of args stopped at a literal "--"
+// terminator. It walks args the way the flag package does, using the FlagSet's
+// definitions to know which tokens are flag values, so a value such as the
+// "--" in "--name --" is never mistaken for a terminator.
+func hasTerminator(flags *flag.FlagSet, args []string) bool {
+	for i := 0; i < len(args); i++ {
+		arg := args[i]
+		if len(arg) < 2 || arg[0] != '-' {
+			return false
+		}
+		if arg == "--" {
+			return true
+		}
+		name := strings.TrimPrefix(strings.TrimPrefix(arg, "-"), "-")
+		if strings.Contains(name, "=") {
+			continue
+		}
+		f := flags.Lookup(name)
+		if f == nil {
+			return false
+		}
+		if b, ok := f.Value.(interface{ IsBoolFlag() bool }); ok && b.IsBoolFlag() {
+			continue
+		}
+		i++ // the next token is this flag's value
 	}
-	prev := args[i-1]
-	if !strings.HasPrefix(prev, "-") || strings.Contains(prev, "=") || prev == "--" {
-		return false
-	}
-	f := flags.Lookup(strings.TrimLeft(prev, "-"))
-	if f == nil {
-		return false
-	}
-	if b, ok := f.Value.(interface{ IsBoolFlag() bool }); ok && b.IsBoolFlag() {
-		return false
-	}
-	return true
+	return false
 }
 
 func main() {
