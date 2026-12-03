@@ -276,6 +276,42 @@ baseと各操作後の結果は、有効かつ一意な識別子を持つ必要�
 省略するとscopeの変更になり、操作は失敗します。
 ネストされたリソースの`replace`では、scopeが親から決まるため、これらのフィールドを省略できます。
 
+### エディター用スキーマ
+
+overlayファイルとパッチファイル用のJSON Schemaを公開しています。
+[yaml-language-server](https://github.com/redhat-developer/yaml-language-server)を使うエディターで、補完と検証を利用できます。
+各ファイルの1行目にmodelineを追加します。
+
+```yaml
+# yaml-language-server: $schema=https://shukawam.github.io/kongweave/schema/v1alpha1/overlay.schema.json
+```
+
+パッチファイルには、同じディレクトリの`patches.schema.json`を指定してください。
+スキーマが検証するのは、許可するキー、`file`と`overlay`のどちらか一方だけを持つ`base`、4つの操作、`value`の有無といった、前述の構造です。
+`value`内のネイティブなdecKやkongctlの内容は検証せず、形式ごとに有効な`kind`、`scope`、`name`と`ref`の組み合わせも確認できません。
+`value`内のkongctlタグ（[未評価のkongctlタグ](#未評価のkongctlタグ)を参照）は、そのままだとyaml-language-serverが「Unresolved tag」エラーを表示します。
+`yaml.customTags`設定で宣言してください。
+`!file`、`!env`、`!lookup`、`!external`はスカラーとマッピングの両方を受け付けるため、形ごとに列挙します。
+
+```json
+"yaml.customTags": [
+  "!ref scalar",
+  "!file scalar",
+  "!file mapping",
+  "!env scalar",
+  "!env mapping",
+  "!lookup scalar",
+  "!lookup mapping",
+  "!external scalar",
+  "!external mapping",
+  "!secret mapping"
+]
+```
+
+Kongweaveはスキーマとmodelineを無視するため、生成される設定とアセットは変わりません。
+ただし、modelineがソースの1行を占めるため、マニフェストの来歴と`kongweave explain`が報告するパッチの行番号には、その行が含まれます。
+スキーマは各リリースアーカイブの`docs/public/schema/v1alpha1/`にも含まれます。
+
 ## リソースの対象指定
 
 対象は、リソースがネストされている場所にかかわらず、ネイティブの複数形のリソース種別で指定します。

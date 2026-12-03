@@ -273,6 +273,40 @@ For `replace`, a flat resource must include its existing binding fields, such as
 Otherwise the replacement changes its scope and fails.
 A nested replacement can omit those fields because its parent determines the scope.
 
+### Editor schemas
+
+JSON Schemas for overlay files and patch files let editors that use [yaml-language-server](https://github.com/redhat-developer/yaml-language-server) offer completion and validation.
+Add a modeline as the first line of each file:
+
+```yaml
+# yaml-language-server: $schema=https://shukawam.github.io/kongweave/schema/v1alpha1/overlay.schema.json
+```
+
+Use `patches.schema.json` in the same directory for patch files.
+The schemas check the structure described above: allowed keys, `base` with exactly one of `file` or `overlay`, the four operations, and whether `value` is present.
+They do not validate native decK or kongctl content in `value`, and they cannot check which `kind`, `scope`, or `name` and `ref` combinations a format accepts.
+The kongctl tags in `value` (see [Deferred kongctl tags](#deferred-kongctl-tags)) otherwise show "Unresolved tag" errors in yaml-language-server.
+Declare them in its `yaml.customTags` setting, listing `!file`, `!env`, `!lookup`, and `!external` once per form because each accepts a scalar or a mapping:
+
+```json
+"yaml.customTags": [
+  "!ref scalar",
+  "!file scalar",
+  "!file mapping",
+  "!env scalar",
+  "!env mapping",
+  "!lookup scalar",
+  "!lookup mapping",
+  "!external scalar",
+  "!external mapping",
+  "!secret mapping"
+]
+```
+
+Kongweave ignores the schemas and the modeline, so the generated configuration and assets are unchanged.
+Because the modeline occupies a source line, manifest provenance and `kongweave explain` report patch line numbers that count it.
+The schemas also ship in `docs/public/schema/v1alpha1/` of each release archive.
+
 ## Select resources
 
 Selectors name native plural resource kinds, independently of where a resource is nested.

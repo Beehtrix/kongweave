@@ -4,9 +4,23 @@ import (
 	"bytes"
 	"fmt"
 	"path/filepath"
+	"slices"
 	"strings"
 
 	"gopkg.in/yaml.v3"
+)
+
+// The schemas under docs/public/schema must list exactly these keys, values,
+// and operations; schema_test.go compares them.
+const apiVersion = "kongweave/v1alpha1"
+
+var (
+	overlayKeys   = []string{"apiVersion", "format", "base", "patches"}
+	baseKeys      = []string{"file", "overlay"}
+	patchFileKeys = []string{"patches"}
+	operationKeys = []string{"op", "target", "field", "value"}
+	targetKeys    = []string{"kind", "name", "ref", "instance_name", "scope"}
+	supportedOps  = []string{"merge", "replace", "add", "remove"}
 )
 
 type Event struct {
@@ -83,11 +97,11 @@ func (e *engine) loadOverlay(path string, depth int) error {
 	if err != nil {
 		return err
 	}
-	if err := keys(n, "apiVersion", "format", "base", "patches"); err != nil {
+	if err := keys(n, overlayKeys...); err != nil {
 		return fmt.Errorf("%s: %w", e.display(path), err)
 	}
-	if value(n, "apiVersion") != "kongweave/v1alpha1" {
-		return fmt.Errorf("%s: apiVersion must be kongweave/v1alpha1", e.display(path))
+	if value(n, "apiVersion") != apiVersion {
+		return fmt.Errorf("%s: apiVersion must be "+apiVersion, e.display(path))
 	}
 	a, err := newAdapter(value(n, "format"))
 	if err != nil {
@@ -98,7 +112,7 @@ func (e *engine) loadOverlay(path string, depth int) error {
 	}
 	e.adapter = a
 	base := get(n, "base")
-	if err := keys(base, "file", "overlay"); err != nil {
+	if err := keys(base, baseKeys...); err != nil {
 		return fmt.Errorf("%s: base: %w", e.display(path), err)
 	}
 	if len(base.Content) != 2 {
@@ -153,7 +167,7 @@ func (e *engine) loadOverlay(path string, depth int) error {
 
 func parseTarget(n *yaml.Node) (Target, error) {
 	t := Target{}
-	if err := keys(n, "kind", "name", "ref", "instance_name", "scope"); err != nil {
+	if err := keys(n, targetKeys...); err != nil {
 		return t, err
 	}
 	for key, dst := range map[string]*string{"kind": &t.Kind, "name": &t.Name, "ref": &t.Ref, "instance_name": &t.InstanceName} {
@@ -198,7 +212,7 @@ func (e *engine) applyFile(file string) error {
 	if err != nil {
 		return err
 	}
-	if err := keys(n, "patches"); err != nil {
+	if err := keys(n, patchFileKeys...); err != nil {
 		return fmt.Errorf("%s: %w", e.display(file), err)
 	}
 	list := get(n, "patches")
@@ -215,7 +229,7 @@ func (e *engine) applyFile(file string) error {
 
 func (e *engine) parseOperation(p *yaml.Node) (operation, error) {
 	o := operation{origin: e.origins[p]}
-	if err := keys(p, "op", "target", "field", "value"); err != nil {
+	if err := keys(p, operationKeys...); err != nil {
 		return o, err
 	}
 	t, err := parseTarget(get(p, "target"))
@@ -227,8 +241,9 @@ func (e *engine) parseOperation(p *yaml.Node) (operation, error) {
 	}
 	o.Target = t
 	o.Op = value(p, "op")
-	if o.Op != "merge" && o.Op != "replace" && o.Op != "add" && o.Op != "remove" {
-		return o, fmt.Errorf("target %s: op must be merge, replace, add, or remove", t.String())
+	if !slices.Contains(supportedOps, o.Op) {
+		last := len(supportedOps) - 1
+		return o, fmt.Errorf("target %s: op must be %s, or %s", t.String(), strings.Join(supportedOps[:last], ", "), supportedOps[last])
 	}
 	if n := get(p, "field"); n != nil {
 		s, ok := textValue(n)

@@ -1,0 +1,49 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://shukawam.github.io/kongweave/schema/v1alpha1/overlay.schema.json",
+  "title": "Kongweave overlay.yaml",
+  "description": "An environment overlay: one base (a native file or another overlay) and an ordered list of patch files.",
+  "type": "object",
+  "required": ["apiVersion", "format", "base"],
+  "additionalProperties": false,
+  "properties": {
+    "apiVersion": {
+      "const": "kongweave/v1alpha1"
+    },
+    "format": {
+      "description": "Must be the same across the whole overlay chain.",
+      "enum": ["deck", "kongctl"]
+    },
+    "base": {
+      "description": "Exactly one of file or overlay.",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "file": {
+          "description": "Relative path to one native decK or kongctl YAML file.",
+          "$ref": "#/$defs/relativePath"
+        },
+        "overlay": {
+          "description": "Relative path to another overlay YAML file, including its filename.",
+          "$ref": "#/$defs/relativePath"
+        }
+      },
+      "oneOf": [
+        { "required": ["file"] },
+        { "required": ["overlay"] }
+      ]
+    },
+    "patches": {
+      "description": "Ordered relative paths to patch files.",
+      "type": "array",
+      "items": { "$ref": "#/$defs/relativePath" }
+    }
+  },
+  "$defs": {
+    "relativePath": {
+      "description": "Relative local path, resolved against the file that contains it. URLs, stdin, absolute paths, and backslashes are rejected.",
+      "type": "string",
+      "pattern": "^(?!-$)[^/:\\\\][^:\\\\]*$"
+    }
+  }
+}
