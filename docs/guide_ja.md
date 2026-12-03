@@ -308,7 +308,8 @@ overlayファイルとパッチファイル用のJSON Schemaを公開してい�
 ]
 ```
 
-Kongweave自体はスキーマもmodelineも読み込まないため、このコメントがビルド結果を変えることはありません。
+Kongweaveはスキーマとmodelineを無視するため、生成される設定とアセットは変わりません。
+ただし、modelineがソースの1行を占めるため、マニフェストの来歴と`kongweave explain`が報告するパッチの行番号には、その行が含まれます。
 スキーマは各リリースアーカイブの`docs/public/schema/v1alpha1/`にも含まれます。
 
 ## リソースの対象指定

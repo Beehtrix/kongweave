@@ -303,7 +303,9 @@ Declare them in its `yaml.customTags` setting, listing `!file`, `!env`, `!lookup
 ]
 ```
 
-Kongweave itself never reads the schemas or the modeline, so the comment does not change the build output; the schemas also ship in `docs/public/schema/v1alpha1/` of each release archive.
+Kongweave ignores the schemas and the modeline, so the generated configuration and assets are unchanged.
+Because the modeline occupies a source line, manifest provenance and `kongweave explain` report patch line numbers that count it.
+The schemas also ship in `docs/public/schema/v1alpha1/` of each release archive.
 
 ## Select resources
 
