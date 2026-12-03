@@ -311,6 +311,26 @@ plugins:
 `,
 			"",
 		},
+		{
+			// Found by FuzzDeckIdentityUniqueness: nesting supplies the scope, so
+			// the collision with the flat plugin exists only after the replace.
+			"replace nests duplicate of flat plugin",
+			`_format_version: "3.0"
+consumers:
+ - username: alice
+plugins:
+ - name: rate-limiting
+   consumer: alice
+   instance_name: alice-limit
+`,
+			`patches:
+ - op: replace
+   target: {kind: consumers, name: alice}
+   value:
+     username: alice
+     plugins: [{name: rate-limiting, config: {minute: 48}}]
+`,
+		},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
