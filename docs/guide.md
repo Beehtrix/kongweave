@@ -414,7 +414,7 @@ Split unsupported configuration into a separate native workflow rather than assu
 
 ## CLI reference
 
-Put the overlay directory before command flags.
+Give exactly one overlay directory; flags may appear before or after it.
 Use a directory containing `overlay.yaml`, not the filename itself.
 
 | Command or option | Meaning |
@@ -526,7 +526,7 @@ Adapt the fictional examples and supply deferred values through the native tool 
 | File reference error | Check the declaring file's directory, file existence, and symlink destination; a patch-introduced path belongs beside the patch |
 | `output already exists` | Choose a new output directory, including when the existing directory is empty |
 | Output lock error | Check for an active writer and output-parent permissions before removing a stale lock |
-| `provide overlay directory before flags` | Put the directory immediately after `build` or `explain`; use `./-name` for a directory starting with a hyphen |
+| `provide one overlay directory` | Pass exactly one directory to `build` or `explain`; use `./-name` for a directory starting with a hyphen |
 | No composition history for a field | Confirm the selected resource and field; native defaults and later tag resolution are outside the history |
 
 Diagnostics deliberately omit payload values and raw YAML parser details.

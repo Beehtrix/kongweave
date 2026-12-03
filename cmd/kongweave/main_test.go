@@ -77,3 +77,57 @@ func TestCLIHelpAndUsage(t *testing.T) {
 		}
 	}
 }
+
+func TestCLIFlagPlacementAndErrors(t *testing.T) {
+	dir := filepath.Join("..", "..", "examples", "deck", "overlays", "prod")
+	explain := []string{"--kind", "plugins", "--name", "rate-limiting", "--scope", "route=catalog-public", "--json"}
+	for name, args := range map[string][]string{
+		"flags after":  append([]string{"explain", dir}, explain...),
+		"flags before": append(append([]string{"explain"}, explain...), dir),
+		"both sides":   append(append([]string{"explain"}, explain[:4]...), append([]string{dir}, explain[4:]...)...),
+	} {
+		var stdout, stderr bytes.Buffer
+		if err := run(args, &stdout, &stderr); err != nil || !strings.HasPrefix(stdout.String(), "[") {
+			t.Fatalf("%s: %v / %q", name, err, stdout.String())
+		}
+	}
+	out := filepath.Join(t.TempDir(), "bundle")
+	var stdout, stderr bytes.Buffer
+	if err := run([]string{"build", "-o", out, dir}, &stdout, &stderr); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(filepath.Join(out, "config.yaml")); err != nil {
+		t.Fatal("flags before the directory did not write the bundle")
+	}
+	for _, args := range [][]string{{"build", "--help", dir}, {"build", dir, "-h"}, {"explain", "--kind", "plugins", "-h", dir}} {
+		stdout.Reset()
+		if err := run(args, &stdout, &stderr); err != nil || !strings.Contains(stdout.String(), "Usage:") {
+			t.Fatalf("%v: help not printed: %v", args, err)
+		}
+	}
+	// A flag value that looks like help stays a value when the directory comes last.
+	stdout.Reset()
+	err := run([]string{"explain", "--kind", "services", "--name", "--help", dir}, &stdout, &stderr)
+	if err == nil || !strings.Contains(err.Error(), "expected 1, actual 0") || strings.Contains(stdout.String(), "Usage:") {
+		t.Fatalf("value --help treated as help: %v / %q", err, stdout.String())
+	}
+	for _, c := range []struct {
+		args []string
+		want string
+	}{
+		{[]string{"build", "-o", "x"}, "provide one overlay directory"},
+		{[]string{"build", dir, "other"}, "unexpected positional arguments"},
+		{[]string{"build", dir, "--outptu", "x"}, "flag provided but not defined: -outptu; run kongweave --help"},
+		{[]string{"build", "--outptu", "x", dir}, "flag provided but not defined: -outptu; run kongweave --help"},
+	} {
+		stdout.Reset()
+		stderr.Reset()
+		err := run(c.args, &stdout, &stderr)
+		if err == nil || !strings.Contains(err.Error(), c.want) || strings.Contains(err.Error(), "\n") {
+			t.Fatalf("%v: got %v, want %q", c.args, err, c.want)
+		}
+		if stdout.Len() != 0 || stderr.Len() != 0 {
+			t.Fatalf("%v: unexpected output stdout=%q stderr=%q", c.args, stdout.String(), stderr.String())
+		}
+	}
+}

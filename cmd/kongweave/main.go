@@ -37,6 +37,8 @@ Explain flags:
   --field          JSON Pointer to a mapping field, e.g. /config/minute
   --json           Emit ordered, value-free JSON history
 
+Flags may appear before or after the overlay directory.
+
 No network access, environment expansion, deployment, or native CLI is used.
 `
 
@@ -75,13 +77,10 @@ func run(args []string, stdout, stderr io.Writer) error {
 		fmt.Fprint(stdout, help)
 		return nil
 	}
-	if len(args) < 2 || strings.HasPrefix(args[1], "-") {
-		return fmt.Errorf("provide overlay directory before flags; run kongweave --help")
-	}
-	directory := args[1]
 	flags := flag.NewFlagSet(command, flag.ContinueOnError)
-	flags.SetOutput(stderr)
-	flags.Usage = func() { fmt.Fprint(stderr, help) }
+	// The flag package would print its own error and the full help text; run
+	// reports one line instead.
+	flags.SetOutput(io.Discard)
 	// Registered as ordinary flags so the parser decides whether "--help" is an
 	// option or the value of a preceding flag such as --name.
 	showHelp := false
@@ -106,15 +105,29 @@ func run(args []string, stdout, stderr io.Writer) error {
 		flags.BoolVar(&asJSON, "json", false, "JSON history")
 		flags.BoolVar(&global, "global", false, "empty scope")
 	}
-	if err := flags.Parse(args[2:]); err != nil {
-		return fmt.Errorf("invalid command flags")
+	// The flag package stops at the first non-flag argument, so parse, take one
+	// positional (the overlay directory), then parse the remainder.
+	directory := ""
+	hasDirectory := false
+	for rest := args[1:]; ; {
+		if err := flags.Parse(rest); err != nil {
+			return fmt.Errorf("%v; run kongweave --help", err)
+		}
+		if flags.NArg() == 0 {
+			break
+		}
+		if hasDirectory {
+			return fmt.Errorf("unexpected positional arguments; run kongweave --help")
+		}
+		directory, hasDirectory = flags.Arg(0), true
+		rest = flags.Args()[1:]
 	}
 	if showHelp {
 		fmt.Fprint(stdout, help)
 		return nil
 	}
-	if flags.NArg() != 0 {
-		return fmt.Errorf("unexpected positional arguments")
+	if !hasDirectory {
+		return fmt.Errorf("provide one overlay directory; run kongweave --help")
 	}
 	result, err := weave.Load(directory)
 	if err != nil {
